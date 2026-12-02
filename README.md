@@ -14,61 +14,114 @@
 
 Месячная статистика запрашивается синхронно через сервис приложения. Фоновые потоки не используются.
 
+Сборка и запуск рассчитаны на Ubuntu с графической сессией. В исходниках нет жёстко заданных путей Windows и локальных каталогов разработчика. Параметры подключения читаются из окружения и из файла `.env` в текущем каталоге.
+
 ## Технологии
 
-- C++20 (компилятор с поддержкой стандарта, который требует установленный libpqxx 8)
-- FLTK 1.3
+- C++20
+- FLTK 1.3 (`fltk-config`, пакет `libfltk1.3-dev`)
 - PostgreSQL
-- libpqxx
-- CMake
+- libpqxx 8
+- CMake 3.16 или новее
+- pkg-config
 - Git
 
-Исходное задание ориентировано на C++17. Установленная библиотека libpqxx 8 использует возможности C++20, поэтому проект собирается как C++20. Отдельные модули при этом не зависят от более новых возможностей языка, кроме заголовков libpqxx.
+Исходное задание ориентировано на C++17. Код обращается к API libpqxx 8 (`pqxx::params`, `pqxx::row_ref`, `pqxx::field_ref`), а эта версия библиотеки требует C++20. Поэтому `CMakeLists.txt` включает C++20 и модуль pkg-config `libpqxx>=8`.
 
-## Зависимости
+В Ubuntu 24.04 и 26.04 пакет `libpqxx-dev` из репозитория universe — это libpqxx 7.x. Его недостаточно. Ниже указано, откуда поставить libpqxx 8.
 
-Ubuntu / Debian:
+## Пакеты Ubuntu
+
+Нужны компилятор, CMake, FLTK, клиентская библиотека PostgreSQL и сам сервер:
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake libfltk1.3-dev libpq-dev libpqxx-dev postgresql
+sudo apt install build-essential cmake pkg-config libfltk1.3-dev libpq-dev postgresql
 ```
+
+`libfltk1.3-dev` ставит `fltk-config`, который использует `find_package(FLTK)`. Если в конкретном выпуске Ubuntu этого пакета нет, поставьте `libfltk1.4-dev`: CMake ищет ту же утилиту `fltk-config`.
+
+Приложению нужен графический сеанс (`DISPLAY`). На машине без рабочего стола окно FLTK не откроется.
+
+### libpqxx 8
+
+Проверьте версию, которую видит pkg-config:
+
+```bash
+pkg-config --modversion libpqxx
+```
+
+Если команда сообщает `8` или выше, отдельный репозиторий не нужен. В Ubuntu 26.10 пакет universe уже содержит libpqxx 8. В Ubuntu 24.04 и 26.04 universe содержит 7.x, поэтому подключите репозиторий PostgreSQL (PGDG) и поставьте оттуда `libpqxx-dev`:
+
+```bash
+sudo apt install -y postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+sudo apt update
+sudo apt install libpqxx-dev
+pkg-config --modversion libpqxx
+```
+
+Ожидаемая версия — `8.x`. Пакет `libpqxx-dev` из PGDG заменяет заголовки 7.x и отдаёт модуль pkg-config `libpqxx`, который ищет CMake.
 
 ## PostgreSQL
 
-Запустите сервер PostgreSQL и создайте базу:
+Запустите сервер:
 
 ```bash
 sudo service postgresql start
-createdb expense_tracker
-psql -d expense_tracker -f sql/init.sql
 ```
 
-Скрипт `sql/init.sql` создаёт таблицы `categories` и `transactions`, ограничения, индексы и начальные категории. Его нужно выполнять на пустой базе.
+Создайте отдельную роль с паролем и базу, владельцем которой будет эта роль. Пароль придумайте локально. В команды ниже подставьте его вместо `choose_a_password`. Этот пароль не записывается в git.
 
-Если роль `postgres` недоступна через локальный пароль, создайте базу от имени своей системной роли и укажите её в `DB_USER`. Для подключения через Unix-сокет в `DB_HOST` можно указать каталог сокета, обычно `/var/run/postgresql`.
+```bash
+sudo -u postgres psql -c "CREATE ROLE expense_user LOGIN PASSWORD 'choose_a_password';"
+sudo -u postgres psql -c "CREATE DATABASE expense_tracker OWNER expense_user;"
+```
+
+На PostgreSQL 15 и новее создавать таблицы в схеме `public` может владелец базы. Поэтому `sql/init.sql` применяйте от имени `expense_user`, а не от `postgres`. `psql` спросит пароль:
+
+```bash
+psql -h localhost -U expense_user -d expense_tracker -f sql/init.sql
+```
+
+Скрипт рассчитан на пустую базу. Он создаёт:
+
+- таблицу `categories` с проверкой непустого имени, типа `income`/`expense` и уникальности пары имя+тип;
+- таблицу `transactions` с положительной суммой `NUMERIC(12,2)`, типом `income`/`expense` и внешним ключом на категорию (`ON DELETE RESTRICT`);
+- индексы `transactions_date_idx` и `transactions_category_id_idx`;
+- начальные категории: Salary, Other income, Scholarship, Food, Transport, Entertainment, Shopping, Utilities, Health, Other.
+
+Повторный запуск на уже созданной схеме завершится ошибкой «relation already exists».
+
+Проверка начальных данных:
+
+```bash
+psql -h localhost -U expense_user -d expense_tracker -c "SELECT name, type FROM categories ORDER BY type, name;"
+```
+
+Подключение приложения идёт по TCP (`DB_HOST=localhost`). В стандартном `pg_hba.conf` Ubuntu строка для `127.0.0.1/32` использует пароль (`scram-sha-256`). Пустой пароль приложение не принимает.
 
 ## Переменные окружения
 
-Скопируйте пример и подставьте свои параметры:
+Из корня репозитория:
 
 ```bash
 cp .env.example .env
 ```
 
-Файл `.env`:
+В `.env` укажите тот же пользователь, базу и пароль, которые создали выше:
 
 ```text
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=expense_tracker
-DB_USER=postgres
-DB_PASSWORD=your_password
+DB_USER=expense_user
+DB_PASSWORD=choose_a_password
 ```
 
-`.env` не хранится в Git. При запуске приложение читает этот файл из текущего каталога и переносит значения в окружение, если такие переменные ещё не заданы. Уже заданные переменные окружения имеют приоритет.
+`.env` записан в `.gitignore` и не должен попадать в коммит. `.env.example` содержит только имена переменных и заглушки.
 
-Обязательны все пять переменных. Пароль в исходный код не вписывается.
+При запуске программа читает `.env` из текущего каталога и переносит значения в окружение, если переменная ещё не задана. Уже заданные переменные окружения имеют приоритет. Обязательны все пять: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`.
 
 ## Сборка
 
@@ -79,17 +132,19 @@ cmake -S . -B build
 cmake --build build -j
 ```
 
-Исполняемый файл: `build/expense_tracker`.
+Исполняемый файл: `build/expense_tracker`. Каталог `build/` в git не входит.
+
+Если CMake пишет, что не найден `libpqxx>=8`, в системе стоит libpqxx 7. Вернитесь к разделу про PGDG и снова проверьте `pkg-config --modversion libpqxx`.
 
 ## Запуск
 
-Запускайте из корня проекта, чтобы был виден файл `.env`:
+Запускайте из корня проекта, чтобы открылся файл `.env`:
 
 ```bash
 ./build/expense_tracker
 ```
 
-Если PostgreSQL недоступен, пароль неверный или обязательная переменная не задана, приложение показывает диалог с текстом ошибки и завершается без аварийного падения.
+Если PostgreSQL недоступен, пароль неверный или обязательная переменная не задана, приложение показывает диалог с текстом ошибки и завершается с кодом 1.
 
 ## Возможности интерфейса
 
@@ -99,3 +154,15 @@ cmake --build build -j
 - **Statistics** — доходы, расходы, баланс и расходы по категориям за выбранные месяц и год.
 
 После каждого изменения соответствующие разделы обновляются. Некорректный ввод и ошибки операций показываются диалогом FLTK.
+
+## Что проверить на Ubuntu
+
+1. `pkg-config --modversion libpqxx` печатает версию 8 или выше.
+2. `cmake -S . -B build` и `cmake --build build -j` завершаются без ошибок.
+3. После `sql/init.sql` в базе есть обе таблицы, ограничения, оба индекса и десять начальных категорий.
+4. Приложение, запущенное из корня репозитория, открывает окно и показывает эти категории.
+5. Добавление, изменение и удаление дохода и расхода обновляют баланс и список операций.
+6. Новая категория сохраняется. Категория, на которую ссылается операция, не удаляется.
+7. Статистика за текущий месяц учитывает добавленные операции.
+8. Неверный `DB_PASSWORD` даёт диалог ошибки и код выхода 1, без аварийного завершения.
+9. В git нет файла `.env`, каталога `build/` и локального пароля.
