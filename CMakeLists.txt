@@ -19,6 +19,10 @@ add_executable(expense_tracker
     src/repository/TransactionRepository.cpp
     src/repository/CategoryRepository.cpp
     src/service/FinanceService.cpp
+    src/gui/MainWindow.cpp
+    src/gui/TransactionDialog.cpp
+    src/gui/CategoryDialog.cpp
+    src/gui/StatisticsWidget.cpp
 )
 
 target_include_directories(expense_tracker PRIVATE
