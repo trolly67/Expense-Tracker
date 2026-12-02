@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.16)
+project(expense_tracker LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(FLTK REQUIRED)
+find_package(PostgreSQL REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBPQXX REQUIRED IMPORTED_TARGET libpqxx)
+
+add_executable(expense_tracker
+    src/main.cpp
+)
+
+target_include_directories(expense_tracker PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${FLTK_INCLUDE_DIR}
+)
+
+target_link_libraries(expense_tracker PRIVATE
+    ${FLTK_LIBRARIES}
+    PostgreSQL::PostgreSQL
+    PkgConfig::LIBPQXX
+)
