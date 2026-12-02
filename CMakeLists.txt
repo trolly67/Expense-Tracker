@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(expense_tracker LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -15,6 +15,7 @@ add_executable(expense_tracker
     src/domain/Transaction.cpp
     src/domain/Category.cpp
     src/domain/Statistics.cpp
+    src/repository/DatabaseConnection.cpp
 )
 
 target_include_directories(expense_tracker PRIVATE
