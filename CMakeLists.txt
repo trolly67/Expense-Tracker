@@ -12,6 +12,9 @@ pkg_check_modules(LIBPQXX REQUIRED IMPORTED_TARGET libpqxx)
 
 add_executable(expense_tracker
     src/main.cpp
+    src/domain/Transaction.cpp
+    src/domain/Category.cpp
+    src/domain/Statistics.cpp
 )
 
 target_include_directories(expense_tracker PRIVATE
