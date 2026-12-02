@@ -196,7 +196,7 @@ MainWindow::MainWindow(FinanceService& service)
     tabs_->begin();
 
     dashboard_ = new Fl_Group(8, 36, 984, 656, "Dashboard");
-    dashboard_->labeltype(FL_NO_LABEL);
+    dashboard_->align(FL_ALIGN_TOP);
     dashboard_->box(FL_FLAT_BOX);
     dashboard_->begin();
     balanceBox_ = new Fl_Box(20, 48, 960, 40, "Balance: 0.00");
@@ -215,7 +215,7 @@ MainWindow::MainWindow(FinanceService& service)
     dashboard_->end();
 
     transactionsTab_ = new Fl_Group(8, 36, 984, 656, "Transactions");
-    transactionsTab_->labeltype(FL_NO_LABEL);
+    transactionsTab_->align(FL_ALIGN_TOP);
     transactionsTab_->box(FL_FLAT_BOX);
     transactionsTab_->begin();
     addIncomeButton_ = new Fl_Button(20, 48, 140, 34, "Add Income");
@@ -227,7 +227,7 @@ MainWindow::MainWindow(FinanceService& service)
     transactionsTab_->end();
 
     categoriesTab_ = new Fl_Group(8, 36, 984, 656, "Categories");
-    categoriesTab_->labeltype(FL_NO_LABEL);
+    categoriesTab_->align(FL_ALIGN_TOP);
     categoriesTab_->box(FL_FLAT_BOX);
     categoriesTab_->begin();
     addCategoryButton_ = new Fl_Button(20, 48, 160, 34, "Add Category");

@@ -54,7 +54,7 @@ StatisticsWidget::StatisticsWidget(int x, int y, int w, int h, FinanceService& s
       expenseBox_(nullptr),
       balanceBox_(nullptr),
       expensesBrowser_(nullptr) {
-    labeltype(FL_NO_LABEL);
+    align(FL_ALIGN_TOP);
     box(FL_FLAT_BOX);
     begin();
     monthChoice_ = new Fl_Choice(x + 90, y + 16, 170, 30, "Month");
