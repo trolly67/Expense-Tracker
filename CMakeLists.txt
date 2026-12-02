@@ -17,6 +17,7 @@ add_executable(expense_tracker
     src/domain/Statistics.cpp
     src/repository/DatabaseConnection.cpp
     src/repository/TransactionRepository.cpp
+    src/repository/CategoryRepository.cpp
 )
 
 target_include_directories(expense_tracker PRIVATE
